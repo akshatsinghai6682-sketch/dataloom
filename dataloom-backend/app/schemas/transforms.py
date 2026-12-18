@@ -3,7 +3,7 @@
 import math
 import uuid
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, FiniteFloat, field_validator, model_validator
 
@@ -629,6 +629,13 @@ class GroupByParams(BaseModel):
     columns: list[str]
     agg_column: str
     agg_function: AggFunc
+    empty_groups: Literal["keep"] | None = None
+
+    @model_validator(mode="after")
+    def mark_empty_groups(self):
+        # always set by the server, old logs without it replay the old way
+        self.empty_groups = "keep"
+        return self
 
 
 class Pivot(BaseModel):
@@ -638,6 +645,12 @@ class Pivot(BaseModel):
     column: str | None = None
     value: str
     aggfun: AggFunc
+    empty_groups: Literal["keep"] | None = None
+
+    @model_validator(mode="after")
+    def mark_empty_groups(self):
+        self.empty_groups = "keep"
+        return self
 
 
 class MeltParams(BaseModel):

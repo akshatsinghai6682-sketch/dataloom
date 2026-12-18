@@ -12,6 +12,9 @@ def pivot_table(
     value: str,
     column: str | None = None,
     aggfunc: str = "sum",
+    empty_groups: str | None = "keep",
+    *,
+    validate_new_input: bool = True,
 ) -> pd.DataFrame:
     """Create a pivot table from the DataFrame.
 
@@ -71,7 +74,13 @@ def pivot_table(
             )
 
     try:
-        if col:
+        if validate_new_input or empty_groups == "keep":
+            # pivot_table(dropna=False) also adds index combinations that are not in the data
+            keys = index_cols + ([col] if col else [])
+            result = df.groupby(keys, dropna=False)[val].agg(aggfunc_str).dropna()
+            result = result.unstack(col) if col else result.to_frame()
+            result.columns = ["(blank)" if pd.isna(c) else c for c in result.columns]
+        elif col:
             result = pd.pivot_table(df, index=index_cols, values=val, columns=col, aggfunc=aggfunc_str)
         else:
             result = pd.pivot_table(df, index=index_cols, values=val, aggfunc=aggfunc_str)
@@ -171,7 +180,15 @@ def melt_dataframe(df: pd.DataFrame, params: MeltParams | dict, *, validate_new_
         raise TransformationError(f"Melt operation failed: {str(e)}") from e
 
 
-def group_by(df: pd.DataFrame, columns: list[str], agg_column: str, agg_function: str) -> pd.DataFrame:
+def group_by(
+    df: pd.DataFrame,
+    columns: list[str],
+    agg_column: str,
+    agg_function: str,
+    empty_groups: str | None = "keep",
+    *,
+    validate_new_input: bool = True,
+) -> pd.DataFrame:
     """Group DataFrame by columns and apply aggregation.
 
     Args:
@@ -220,8 +237,9 @@ def group_by(df: pd.DataFrame, columns: list[str], agg_column: str, agg_function
                 "instead of adding numbers. Cast the column to a numeric type first."
             )
 
+    keep_empty = validate_new_input or empty_groups == "keep"
     try:
-        result = df.groupby(columns, as_index=False)[agg_column].agg(agg_function_str)
+        result = df.groupby(columns, as_index=False, dropna=not keep_empty)[agg_column].agg(agg_function_str)
     except (TypeError, ValueError) as exc:
         raise TransformationError(f"Cannot aggregate column '{agg_column}' with '{agg_function_str}': {exc}") from exc
 

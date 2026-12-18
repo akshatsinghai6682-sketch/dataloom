@@ -205,6 +205,18 @@ def apply_pipeline(df: pd.DataFrame, steps: Sequence[Step], on_step: StepHook | 
     return result_df
 
 
+_EMPTY_GROUPS_PARAMS = {"groupby": "groupby_params", "pivotTables": "pivot_query"}
+
+
+def _mark_empty_groups(step: Step) -> Step:
+    # without empty_groups, restoring a checkpoint would drop the empty groups again
+    action_type, details = step
+    field = _EMPTY_GROUPS_PARAMS.get(action_type)
+    if field is None:
+        return step
+    return action_type, {**details, field: {**details[field], "empty_groups": "keep"}}
+
+
 def apply_pipeline_to_project(
     db: Session,
     project: models.Project,
@@ -246,5 +258,5 @@ def apply_pipeline_to_project(
     result_df = apply_pipeline(df, steps, on_step)
     if before_commit is not None:
         before_commit()
-    commit_undoable_change(db, project, result_df, steps)
+    commit_undoable_change(db, project, result_df, [_mark_empty_groups(step) for step in steps])
     return result_df

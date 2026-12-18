@@ -222,7 +222,9 @@ TRANSFORMATION_REGISTRY: dict[OperationType, TransformationSpec] = {
             d["pivot_query"]["value"],
             d["pivot_query"]["column"],
             d["pivot_query"]["aggfun"],
+            d["pivot_query"].get("empty_groups"),
         ),
+        new_input_guard=True,
     ),
     OperationType.dropNa: TransformationSpec(
         func="drop_na",
@@ -248,7 +250,9 @@ TRANSFORMATION_REGISTRY: dict[OperationType, TransformationSpec] = {
             d["groupby_params"]["columns"],
             d["groupby_params"]["agg_column"],
             d["groupby_params"]["agg_function"],
+            d["groupby_params"].get("empty_groups"),
         ),
+        new_input_guard=True,
     ),
     # addFile is executed by the /projects/{id}/files endpoint, never by
     # /transform: TransformationInput has no add_file_params field, so a
